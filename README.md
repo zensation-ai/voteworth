@@ -12,7 +12,7 @@ vote while being wrong, with its agreement read as certainty.
 This package reports three quantities, none of which needs labels and none of which isolates
 that dependence on its own: how often two voters that both break from the plurality pick the
 same answer, Kish's effective number of votes by raw agreement, and the share of the panel's
-largest source. It corrects the vote where it can, and tells you plainly where it cannot.
+largest source. It reweights the vote where it can, and tells you plainly where it cannot.
 
 ```bash
 pip install voteworth
@@ -67,7 +67,13 @@ On the bundled vote matrix — ten real LLM voters over 80 items, no network, no
   independence-weighted      51.7%       61.8%           10.1%
   → The best voter is picked on these same items, after the fact: no rival you could
     have chosen in advance.
-  → Weighting moves accuracy by +6.9 pp and overconfidence by -7.2 pp.
+  → On this split weighting moves accuracy by +6.9 pp (2 of 29 items) and overconfidence
+    by -7.2 pp. Accuracy with the 57 items split three ways:
+                                                      scored    plain  weighted    change
+    learn on the even items, score the odd (above)        29    44.8%     51.7%   +6.9 pp
+    learn on the odd items, score the even                28    75.0%     75.0%   +0.0 pp
+    five folds, each item scored once                     57    59.6%     59.6%   +0.0 pp
+  → Read the +6.9 pp as what happened on this split, not as a direction.
 
 === 3. The limit: a panel that is one model throughout ===
   3x gpt-4o-mini            acc  37.9% →  37.9%   INERT — weighting changed nothing
@@ -212,15 +218,19 @@ demo prints n_eff and the largest provenance share and warns from 50% up; the we
   answerable, from 4 models and one judge. The judge is gpt-4o-mini, the model of three of the
   ten voters. A screen, not a benchmark. Your numbers will differ.
 - **It does not make a bad panel good.** On the demo panel the weighted vote is right on 51.7% of
-  the 29 held-out items, against 44.8% for the plain majority. The demo also prints the best
-  single voter on those items, but picks it after the fact, on the same items: it is no rival
-  you could have chosen in advance, and it does not show whether voting was the right move.
+  the 29 held-out items, against 44.8% for the plain majority: +6.9 points, two items, on the
+  demo's split (learn on the even items, score the odd ones). Swap the halves and the gain is
+  +0.0 points on 28 items; with five-fold cross-validation it is +0.0 on all 57. The demo prints
+  the three splits. It also prints the best single voter on the held-out items, but picks it
+  after the fact, on the same items: it is no rival you could have chosen in advance, and it
+  does not show whether voting was the right move.
 - **It is not a calibration method.** The overconfidence figures above come from the held-out
   half (n=29, no interval). On the full 57-item set, the note this package cites reports the
   same learned weighting leaves overconfidence at **15.3 points, from 15.3** — the provenance
   weight moves it to 14.9. Read the −7.2 pp above as what happened on these 29 items, not as a
   direction: on the full set the learned weighting leaves overconfidence where it was. **Decision
-  repair and calibration repair are different things**, and this package only does the first.
+  repair and calibration repair are different things**, and on these votes neither is shown: the
+  accuracy gain holds on one of the three splits the demo prints.
 - **Diversity is not shown to be enough.** Cross-model pairs in the demo that both break from
   the plurality pick the same answer 18.5% of the time. That is one panel of four models; a
   nine-judge panel of seven families is reported at about 2.2 effective votes on a different
@@ -235,14 +245,16 @@ the suite to catch each one, with an unmutated control run so that failures cann
 the harness itself. `tests/test_readme_claims.py` parses the decimal figures, the test count,
 the span sentence and the headline out of *this file* and checks them against a live run or the
 boundary experiment, or names the test that recomputes them, so a stale README is a red test.
-Figures from cited work, including our own measurement note, are listed there with their source.
+The accuracy gain and its three splits are checked against the stored output of the data
+record's own script as well (`tests/m1_split_robustness_a3.txt`). Figures from cited work,
+including our own measurement note, are listed there with their source.
 
 Both have already paid for themselves: the control arm caught an assertion demanding exact
 float equality where only equality-to-rounding holds, and the withdrawn-figure guard was
 found matching its own source text.
 
 ```bash
-pytest          # 410 tests, under a minute, including the mutation gate
+pytest          # 427 tests, under a minute, including the mutation gate
 ```
 
 ## Related work
@@ -344,8 +356,8 @@ without saying which artefact they live in.
 
 | | how |
 |---|---|
-| every decimal figure in this README, the test count, the span of the absolute gap, the headline and the code examples | `pytest tests/test_readme_claims.py` parses them out of the file and compares them to a live run or to the boundary experiment, or names the test that recomputes them; figures from cited work, including our own measurement note, are listed there with their source |
-| the behaviour of the ten public functions, including their error paths | `pytest` — 410 tests, including the boundary case where this method fails, and the panel shape that makes the demo's own warning fire |
+| every decimal figure in this README, the test count, the span of the absolute gap, the headline and the code examples | `pytest tests/test_readme_claims.py` parses them out of the file and compares them to a live run or to the boundary experiment, or names the test that recomputes them; the three splits of the accuracy gain are compared to the stored output of the data record's script as well; figures from cited work, including our own measurement note, are listed there with their source |
+| the behaviour of the ten public functions, including their error paths | `pytest` — 427 tests, including the boundary case where this method fails, and the panel shape that makes the demo's own warning fire |
 | that the tests can fail | `pytest tests/test_mutation.py` breaks the mechanism three ways and requires each to be caught |
 | that the bundled dataset is unaltered | its SHA-256 is in `NOTICE`, together with the one command that reaches a matching hash on Zenodo — the record page itself lists an MD5, under a different filename |
 

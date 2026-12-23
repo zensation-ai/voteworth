@@ -8,12 +8,12 @@ authors:
     orcid: "https://orcid.org/0009-0001-1793-012X"
     affiliation: "Zensation AI"
 license: Apache-2.0
-version: 0.1.4
-date-released: 2026-11-21
+version: 0.1.5
+date-released: 2026-12-24
 repository-code: "https://github.com/zensation-ai/voteworth"
 abstract: >
   Measures how often two voters of an LLM voter or judge panel pick the same answer when both
-  break from the plurality, corrects the vote for voters that do, and reports where it
+  break from the plurality, reweights the vote for voters that do, and reports where it
   cannot. Voters drawn from the same model share their error modes, so a correlated bloc can win
   a plain majority while being wrong and have its agreement read as confidence. The package
   learns a per-voter independence weight from a vote history, or derives one from provenance

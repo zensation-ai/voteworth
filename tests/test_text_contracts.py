@@ -20,8 +20,9 @@ contract whose sentence 0.1.3 carried to fail on it for both reasons, so a repla
 that never stood there is caught. It reads the tag, not a commit of the fix branch: a squash
 merge leaves the branch's commits unreachable, and an arm pointed at them would skip without a
 word (review of 2026-11-21). Sentences from the unreleased drafts of 0.1.4 are guarded by the
-first arm only. The second arm needs the history: it runs in a clone and in CI, and skips in an
-sdist or a shallow checkout.
+first arm only. Sentences that the release 0.1.4 carried are read the same way from its tag.
+The second arm needs the history: it runs in a clone and in CI, and skips in an sdist or a
+shallow checkout.
 
 Sentences are compared as text, with whitespace and bold markers collapsed. A figure in a
 corrected sentence is checked where its value comes from (test_readme_claims.py,
@@ -49,10 +50,11 @@ _TESTS = _ROOT / "tests"
 # (see test_docstring_claims.py).
 _AGGREGATE_MODULE = importlib.import_module("voteworth.aggregate")
 
-# Where a replaced sentence stood: the release 0.1.3, read from its tag, or one of the reviewed
-# drafts of 0.1.4 that were never released (first arm only).
+# Where a replaced sentence stood: the releases 0.1.3 and 0.1.4, read from their tags, or one of
+# the reviewed drafts of 0.1.4 that were never released (first arm only).
 _RELEASE_TAG = "v0.1.3"
-_REPLACED = {"0.1.3", "draft a14522e", "draft b3a3703"}
+_RELEASE_TAG_014 = "v0.1.4"
+_REPLACED = {"0.1.3", "0.1.4", "draft a14522e", "draft b3a3703"}
 
 
 class Contract(NamedTuple):
@@ -295,8 +297,18 @@ TEXT_CONTRACTS = [
              "voters that all say the same thing is worth one", "0.1.3", ("test_effective_votes_bounds",)),
     Contract("effective_votes()", "On equally hard items, ten independent", "Ten independent voters that are each",
              "draft b3a3703", ("test_raw_n_eff_rises_with_accuracy_alone",)),
-    Contract("CITATION.cff", "corrects the vote for voters that do", "corrects the vote for correlated voters",
+    Contract("CITATION.cff", "the vote for voters that do", "corrects the vote for correlated voters",
              "0.1.3", ("test_pairwise_coerror_signal",)),
+    # ── 0.1.5: the vote is reweighted; "corrects" named a direction the measurement does not show ──
+    Contract("README.md", "It reweights the vote where it can", "It corrects the vote where it can", "0.1.4",
+             ("test_independence_weights_downweight_correlated_bloc",
+              "test_structural_weights_downweight_shared_source")),
+    Contract("pyproject.toml", "reweight the vote for voters that do", "correct the vote for voters that do",
+             "0.1.4", ("test_independence_weights_downweight_correlated_bloc",)),
+    Contract("CITATION.cff", "reweights the vote for voters that do", "corrects the vote for voters that do",
+             "0.1.4", ("test_independence_weights_downweight_correlated_bloc",)),
+    Contract("voteworth.aggregate", "and reweights the vote for it", "and corrects the vote for it", "0.1.4",
+             ("test_independence_weights_downweight_correlated_bloc",)),
 ]
 
 # The places the reviews named: the README, the demo and the quickstart, the module and package
@@ -389,6 +401,17 @@ def test_the_contract_fires_on_the_released_text(contract):
         pytest.skip(f"{_RELEASE_TAG} is not in this checkout (no .git, no tags, or a shallow clone)")
     problems = _contract_problems(text, contract)
     assert len(problems) == (1 if contract.required is None else 2), problems
+
+
+@pytest.mark.parametrize("contract", [c for c in TEXT_CONTRACTS if c.replaced == "0.1.4"], ids=_label)
+def test_the_contract_fires_on_the_text_of_0_1_4(contract):
+    """Control arm two for the sentences 0.1.5 replaced: the text as released in 0.1.4 must fail
+    the contract for both reasons."""
+    text = _text_at(_RELEASE_TAG_014, contract.where)
+    if text is None:
+        pytest.skip(f"{_RELEASE_TAG_014} is not in this checkout (no .git, no tags, or a shallow clone)")
+    problems = _contract_problems(text, contract)
+    assert len(problems) == 2, problems
 
 
 def test_every_contract_names_tests_that_exist():

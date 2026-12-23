@@ -17,4 +17,6 @@ include CITATION.cff
 include NOTICE
 include MANIFEST.in
 recursive-include tests *.py
+# The stored table the split checks read (tests/test_readme_claims.py).
+include tests/m1_split_robustness_a3.txt
 recursive-include examples *.py

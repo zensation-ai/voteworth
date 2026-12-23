@@ -108,7 +108,7 @@ def test_the_boundary_has_its_own_section():
     "sentence,should_match",
     [
         # real concessions — must fire
-        ("corrects the vote, including the panel shape where it cannot", True),
+        ("reweights the vote, including the panel shape where it cannot", True),
         ("reports when it cannot", True),
         ("this method is blind when one bloc holds the plurality", True),
         ("not a benchmark and ranks no models", True),
