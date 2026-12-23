@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "voteworth"
-version = "0.1.4"
+version = "0.1.5"
 description = "Measure how often two voters of an LLM judge panel or voter ensemble pick the same answer when both break from the plurality, report Kish's effective number of votes by raw agreement, and correct the vote for voters that do, naming the panel shape where it cannot. Closed-form, label-free, numpy only."
 readme = "README.md"
 requires-python = ">=3.9"
