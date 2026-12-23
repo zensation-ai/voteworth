@@ -6,7 +6,8 @@ to show three things in about a second:
 
   1. On the held-out half, the independence-weighted vote is right more often than the plain
      majority, and its confidence is less overstated; on 29 items that is what happened here,
-     not a rule.
+     not a rule. With the halves swapped, or in five folds, it is right exactly as often as
+     the plain majority.
   2. Agreement is not accuracy: the plain majority's confidence runs well above how often it is
      right.
   3. On a panel that is one model throughout, weighting by provenance does exactly nothing.

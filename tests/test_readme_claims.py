@@ -1105,3 +1105,199 @@ def test_the_code_block_runner_can_fire():
             "structural_weights(['a', 'a', 'b'])\n"
             "# [0.4, 0.4, 1.0]\n"
         )
+
+
+# ── the accuracy gain and the split it was measured on ───────────────────────
+#
+# Until 0.1.5 the README stated the weighted vote's accuracy gain on the demo's split, +6.9 pp or
+# two of 29 held-out items, without naming the split, and it closed the calibration bullet with
+# "this package only does the first", the first being decision repair. The record behind the
+# bundled votes had reported the same weighting on two more splits since 2026-08-03, in its table
+# A3: +0.0 with the halves swapped and +0.0 with five-fold cross-validation (review of
+# 2026-12-23). The table is stored verbatim in tests/m1_split_robustness_a3.txt with where it
+# comes from. The demo prints the three splits now. The checks below hold the printed splits to
+# the stored table, and the README's statement of the gain to both: the statement must carry the
+# other two splits, and the decision-repair sentence must not come back.
+
+_A3 = _ROOT / "tests" / "m1_split_robustness_a3.txt"
+
+# The label the demo prints for each split, keyed by the label the stored table gives it.
+_A3_SPLITS = {
+    "published split (learn=even, score=odd)": "learn on the even items, score the odd (above)",
+    "complementary split (learn=odd, score=even)": "learn on the odd items, score the even",
+    "5-fold CV over all answerable items": "five folds, each item scored once",
+}
+_PUBLISHED, _SWAPPED, _FOLDS = _A3_SPLITS
+
+# The 0.1.4 sentence that said the package does decision repair, in its words.
+_DECISION_REPAIR = "this package only does the first"
+
+
+def _stored_splits(text: str) -> dict:
+    """{stored label: (scored, naive %, learned %, change in pp, change in items)}, as table A3
+    of `text` gives them. Percentages and changes stay strings, as printed."""
+    rows = {}
+    body = text.split("=== A3 ", 1)[1] if "=== A3 " in text else ""
+    for line in body.splitlines():
+        cells = [cell.strip() for cell in line.split("|")]
+        if len(cells) == 6 and cells[0] in _A3_SPLITS:
+            rows[cells[0]] = (int(cells[1]), cells[2], cells[3], cells[4], int(cells[5]))
+    return rows
+
+
+def _printed_splits(demo_output: str) -> dict:
+    """{demo label: (scored, plain %, weighted %, change in pp)}, as the demo prints them."""
+    rows = {}
+    for label in _A3_SPLITS.values():
+        match = re.search(
+            rf"^    {re.escape(label)}\s+(\d+)\s+(\d+\.\d)%\s+(\d+\.\d)%\s+([+-]\d+\.\d) pp$",
+            demo_output, re.M,
+        )
+        if match:
+            rows[label] = (int(match.group(1)), match.group(2), match.group(3), match.group(4))
+    return rows
+
+
+def _split_problems(demo_output: str, stored: dict) -> list[str]:
+    """Where the demo's three splits depart from the stored table; nothing if they are its rows."""
+    if set(stored) != set(_A3_SPLITS):
+        return [f"the stored table lacks the rows {sorted(set(_A3_SPLITS) - set(stored))}"]
+    printed = _printed_splits(demo_output)
+    problems = [f"the demo no longer prints the split {label!r}"
+                for label in _A3_SPLITS.values() if label not in printed]
+    for key, label in _A3_SPLITS.items():
+        if label in printed and printed[label] != stored[key][:4]:
+            problems.append(f"{label}: demo {printed[label]}, stored {stored[key][:4]}")
+    gain = re.search(r"moves accuracy by ([+-]\d+\.\d) pp \((-?\d+) of (\d+) items\)", demo_output)
+    scored, _, _, change, items = stored[_PUBLISHED]
+    if not gain:
+        problems.append("the demo no longer states the gain on its split as 'moves accuracy by "
+                        "X pp (K of N items)'")
+    elif (gain.group(1), int(gain.group(2)), int(gain.group(3))) != (change, items, scored):
+        problems.append(f"the gain line states {gain.groups()}; stored {(change, items, scored)}")
+    return problems
+
+
+def test_the_printed_splits_are_the_stored_ones(demo_output):
+    """The three splits the demo prints are rows of the stored table A3, figure for figure. The
+    record's script is TypeScript and learns the weights with its own code, so the agreement is
+    a second computation from the same votes, not this package agreeing with itself."""
+    problems = _split_problems(demo_output, _stored_splits(_A3.read_text()))
+    assert not problems, "the demo's splits depart from the stored table:\n" + "\n".join(problems)
+
+
+def test_the_split_check_can_fire(demo_output):
+    """Control arm: one stored row moved must be reported on that row only, one printed row moved
+    likewise, and a table without its rows must be reported as such."""
+    stored = _stored_splits(_A3.read_text())
+    scored, naive, learned, change, items = stored[_SWAPPED]
+    moved = dict(stored)
+    moved[_SWAPPED] = (scored, naive, f"{float(learned) + 3.6:.1f}", f"{float(change) + 3.6:+.1f}", items + 1)
+    problems = _split_problems(demo_output, moved)
+    assert len(problems) == 1 and problems[0].startswith(_A3_SPLITS[_SWAPPED]), problems
+    line = next(l for l in demo_output.splitlines() if l.startswith("    " + _A3_SPLITS[_FOLDS]))
+    shifted = re.sub(r"([+-]\d+\.\d) pp$", lambda m: f"{float(m.group(1)) + 1.8:+.1f} pp", line)
+    assert shifted != line, "the arm changed nothing; has the printed table changed shape?"
+    problems = _split_problems(demo_output.replace(line, shifted), stored)
+    assert len(problems) == 1 and problems[0].startswith(_A3_SPLITS[_FOLDS]), problems
+    assert _split_problems(demo_output, {})[0].startswith("the stored table lacks the rows")
+
+
+_GAIN_SENTENCE = re.compile(
+    r"the weighted vote is right on (\d+\.\d)% of the (\d+) held-out items, against (\d+\.\d)% for "
+    r"the plain majority: ([+-]\d+\.\d) points, (\w+) items, on the demo's split \(learn on the "
+    r"even items, score the odd ones\)\. Swap the halves and the gain is ([+-]\d+\.\d) points on "
+    r"(\d+) items; with five-fold cross-validation it is ([+-]\d+\.\d) on all (\d+)\."
+)
+
+
+def _prose(text: str) -> str:
+    """The README as its own statements: fenced blocks out, bold markers dropped, flattened. The
+    output block is the demo's and is checked line for line above."""
+    return " ".join(re.sub(r"```.*?```", " ", text, flags=re.S).replace("**", "").split())
+
+
+def _gain_problems(text: str, stored: dict) -> list[str]:
+    """What is wrong with the statement of the accuracy gain in `text`, against the stored table."""
+    prose = _prose(text)
+    published, swapped, folds = stored[_PUBLISHED], stored[_SWAPPED], stored[_FOLDS]
+    problems = []
+    match = _GAIN_SENTENCE.search(prose)
+    if not match:
+        problems.append("no sentence stating the gain with its split, of the form 'the weighted vote "
+                        "is right on X% of the N held-out items, … with five-fold cross-validation "
+                        "it is +D on all M.'")
+    else:
+        learned, scored, naive, change, items, s_change, s_scored, f_change, f_scored = match.groups()
+        expected = [
+            ("weighted accuracy on the demo's split", learned, published[2]),
+            ("items scored on the demo's split", int(scored), published[0]),
+            ("plain-majority accuracy on the demo's split", naive, published[1]),
+            ("gain on the demo's split", change, published[3]),
+            ("items gained on the demo's split", _WORD_NUMBERS.get(items.lower()), published[4]),
+            ("gain with the halves swapped", s_change, swapped[3]),
+            ("items scored with the halves swapped", int(s_scored), swapped[0]),
+            ("gain with five-fold cross-validation", f_change, folds[3]),
+            ("items scored with five-fold cross-validation", int(f_scored), folds[0]),
+        ]
+        problems += [f"{what}: text {said}, stored {got}" for what, said, got in expected if said != got]
+    # Wherever else the prose states the gain on the demo's split, it states it without the split.
+    start, end = match.span() if match else (0, 0)
+    for needle in (f"{published[2]}%", published[3]):
+        for found in re.finditer(re.escape(needle), prose):
+            if not start <= found.start() < end:
+                problems.append("states the gain without its split: …"
+                                f"{prose[max(0, found.start() - 60):found.end() + 20]}…")
+    if _DECISION_REPAIR in prose:
+        problems.append(f"the sentence that the package does decision repair is back: {_DECISION_REPAIR!r}")
+    return problems
+
+
+def test_the_readme_states_the_gain_with_its_split(readme):
+    """The README states the accuracy gain on the demo's split only beside the other two splits,
+    with the stored table's figures, and does not say the package does decision repair."""
+    problems = _gain_problems(readme, _stored_splits(_A3.read_text()))
+    assert not problems, "the README's statement of the accuracy gain:\n" + "\n".join(problems)
+
+
+def test_the_gain_check_can_fire(readme):
+    """Control arm one, three plantings. The 0.1.4 sentences word for word: the gain without its
+    split must be reported as missing the sentence and as stated without the split, and the
+    decision-repair sentence beside today's sentence as back. The third is constructed: today's
+    sentence with the swapped split's gain off must be reported on that count alone."""
+    stored = _stored_splits(_A3.read_text())
+    real_014 = ("On the demo panel the weighted vote is right on 51.7% of the 29 held-out items, "
+                "against 44.8% for the plain majority.")
+    problems = _gain_problems(real_014, stored)
+    assert len(problems) == 2, problems
+    assert problems[0].startswith("no sentence stating the gain"), problems
+    assert problems[1].startswith("states the gain without its split"), problems
+    match = _GAIN_SENTENCE.search(_prose(readme))
+    assert match, "the README no longer carries the sentence this arm plants into"
+    decision_014 = ("Decision repair and calibration repair are different things, and this package "
+                    "only does the first.")
+    problems = _gain_problems(match.group(0) + " " + decision_014, stored)
+    assert len(problems) == 1 and problems[0].startswith("the sentence that the package does decision"), problems
+    s_change = match.group(6)
+    constructed = match.group(0).replace(f"gain is {s_change} points", f"gain is {float(s_change) + 3.6:+.1f} points")
+    assert constructed != match.group(0), "the arm changed nothing"
+    problems = _gain_problems(constructed, stored)
+    assert len(problems) == 1 and problems[0].startswith("gain with the halves swapped"), problems
+
+
+def test_the_gain_check_fires_on_the_released_readme():
+    """Control arm two: the README as released in 0.1.4, read out of the history, must fail on all
+    three counts. Like the second arm in test_text_contracts.py it reads the tag and needs the
+    history: it runs in a clone and in CI, and skips in an sdist or a shallow checkout."""
+    import shutil
+
+    if shutil.which("git") is None or not (_ROOT / ".git").exists():
+        pytest.skip("no history in this checkout (no .git, or git is missing)")
+    shown = subprocess.run(["git", "show", "v0.1.4:README.md"], cwd=_ROOT, capture_output=True, text=True)
+    if shown.returncode != 0:
+        pytest.skip("v0.1.4 is not in this checkout (no tags, or a shallow clone)")
+    problems = _gain_problems(shown.stdout, _stored_splits(_A3.read_text()))
+    assert len(problems) == 3, problems
+    assert problems[0].startswith("no sentence stating the gain"), problems
+    assert problems[1].startswith("states the gain without its split"), problems
+    assert problems[2].startswith("the sentence that the package does decision repair is back"), problems

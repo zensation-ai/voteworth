@@ -57,6 +57,19 @@ def evaluate(items, votes, truth, weights, subset=None):
     return hits / n, sum(confs) / n
 
 
+def _accuracy_over_splits(splits, votes, truth, n):
+    """Items scored, and how many of them the plain majority and the weighted vote got right,
+    summed over (learn, score) pairs of item lists. Each pair learns its weights on `learn`
+    and scores them on `score`, so no item is scored by weights learned on it."""
+    scored = plain = weighted = 0
+    for learn, score in splits:
+        w = learn_independence_weights([votes[t] for t in learn], n)
+        scored += len(score)
+        plain += sum(aggregate(votes[t], naive_weights(n)) == truth[t] for t in score)
+        weighted += sum(aggregate(votes[t], w) == truth[t] for t in score)
+    return scored, plain, weighted
+
+
 def _voter_accuracies(rows, truth, n):
     acc = []
     for i in range(n):
@@ -257,8 +270,28 @@ def main() -> None:
           f"{pct(learn_conf - learn_acc):>15}")
     print("  → The best voter is picked on these same items, after the fact: no rival you could")
     print("    have chosen in advance.")
-    print(f"  → Weighting moves accuracy by {100 * (learn_acc - naive_acc):+.1f} pp and "
-          f"overconfidence by {100 * ((learn_conf - learn_acc) - (naive_conf - naive_acc)):+.1f} pp.")
+    # One split of the items is one draw. The same weighting learned on the other half, or in
+    # five folds, scores every item it is asked about with weights learned elsewhere; until
+    # 0.1.5 the demo printed the first split alone, and its gain read as the weighting's.
+    splits = [
+        ("learn on the even items, score the odd (above)", [(history_items, test_items)]),
+        ("learn on the odd items, score the even", [(test_items, history_items)]),
+        ("five folds, each item scored once",
+         [([t for t in answerable if t % 5 != f], [t for t in answerable if t % 5 == f])
+          for f in range(5)]),
+    ]
+    rows = [(label, *_accuracy_over_splits(pairs, votes, truth, n)) for label, pairs in splits]
+    gained = rows[0][3] - rows[0][2]
+    change = 100 * (learn_acc - naive_acc)
+    print(f"  → On this split weighting moves accuracy by {change:+.1f} pp ({gained} of "
+          f"{len(test_items)} items) and overconfidence")
+    print(f"    by {100 * ((learn_conf - learn_acc) - (naive_conf - naive_acc)):+.1f} pp. "
+          f"Accuracy with the {len(answerable)} items split three ways:")
+    print(f"    {'':48} {'scored':>7} {'plain':>8} {'weighted':>9} {'change':>9}")
+    for label, scored, plain, weighted in rows:
+        print(f"    {label:48} {scored:7d} {pct(plain / scored):>8} {pct(weighted / scored):>9} "
+              f"{100 * (weighted - plain) / scored:+6.1f} pp")
+    print(f"  → Read the {change:+.1f} pp as what happened on this split, not as a direction.")
 
     # ── 3. the boundary ───────────────────────────────────────────────────────
     print("\n=== 3. The limit: a panel that is one model throughout ===")

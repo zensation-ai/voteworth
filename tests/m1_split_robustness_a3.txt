@@ -1,0 +1,23 @@
+# Table A3 of the measurement record's stored output: its title, its header and the three rows
+# the checks read, copied verbatim below this note. The table's two further rows, on weights
+# fitted to all items and on provenance weights, are not read here and are left out.
+#
+# Record:  Agreement-Confidence Reanalysis: Vote Matrix and Screen, 10.5281/zenodo.21773065
+#          (version record 21773066).
+# Script:  m1_agreement_confidence.ts, SHA-256
+#          c3d04c45defe50af377ed8eee4bd7e7b7a6ab9e0aacf6d804c3915d6fd10da92,
+#          as listed for it in the record's SHA256.txt (read 2026-12-23).
+# Input:   core2_writers_n10_100K.json, bundled here as src/voteworth/data/panel_10_voters.json
+#          (same SHA-256, see NOTICE).
+# Output:  `npm start` in the record, stored on 2026-08-03. The record's README states that the
+#          analysis makes no network calls and that repeated runs are byte-identical.
+#
+# The script is TypeScript and does not import this package; it learns the independence weights
+# with its own code. tests/test_readme_claims.py compares the three splits the demo prints with
+# these rows: the published split (the demo's), the complementary split and the 5-fold CV.
+=== A3 · split-robustness of the DECISION repair (accuracy, N=10 panel) ===
+estimator                                    | scored | naive | learned | Δ (pp) | Δ (items)
+------------------------------------------------------------------------------------------------
+published split (learn=even, score=odd)      |     29 |  44.8 |    51.7 | +6.9 | +2
+complementary split (learn=odd, score=even)  |     28 |  75.0 |    75.0 | +0.0 | +0
+5-fold CV over all answerable items          |     57 |  59.6 |    59.6 | +0.0 | +0
