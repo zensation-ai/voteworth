@@ -12,7 +12,7 @@ vote while being wrong, with its agreement read as certainty.
 This package reports three quantities, none of which needs labels and none of which isolates
 that dependence on its own: how often two voters that both break from the plurality pick the
 same answer, Kish's effective number of votes by raw agreement, and the share of the panel's
-largest source. It corrects the vote where it can, and tells you plainly where it cannot.
+largest source. It reweights the vote where it can, and tells you plainly where it cannot.
 
 ```bash
 pip install voteworth
@@ -254,7 +254,7 @@ float equality where only equality-to-rounding holds, and the withdrawn-figure g
 found matching its own source text.
 
 ```bash
-pytest          # 415 tests, under a minute, including the mutation gate
+pytest          # 427 tests, under a minute, including the mutation gate
 ```
 
 ## Related work
@@ -357,7 +357,7 @@ without saying which artefact they live in.
 | | how |
 |---|---|
 | every decimal figure in this README, the test count, the span of the absolute gap, the headline and the code examples | `pytest tests/test_readme_claims.py` parses them out of the file and compares them to a live run or to the boundary experiment, or names the test that recomputes them; the three splits of the accuracy gain are compared to the stored output of the data record's script as well; figures from cited work, including our own measurement note, are listed there with their source |
-| the behaviour of the ten public functions, including their error paths | `pytest` — 415 tests, including the boundary case where this method fails, and the panel shape that makes the demo's own warning fire |
+| the behaviour of the ten public functions, including their error paths | `pytest` — 427 tests, including the boundary case where this method fails, and the panel shape that makes the demo's own warning fire |
 | that the tests can fail | `pytest tests/test_mutation.py` breaks the mechanism three ways and requires each to be caught |
 | that the bundled dataset is unaltered | its SHA-256 is in `NOTICE`, together with the one command that reaches a matching hash on Zenodo — the record page itself lists an MD5, under a different filename |
 

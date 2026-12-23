@@ -10,7 +10,7 @@ correlated bloc then wins the vote while being wrong, and the agreement among it
 members is read as confidence.
 
 This module measures how often two voters that both break from the plurality pick the same
-answer, and corrects the vote for it.
+answer, and reweights the vote for it.
 
 `learn_independence_weights` looks at a vote history and, for each pair of voters, asks:
 of the items where both deviated from the panel's plurality, how often did they deviate
