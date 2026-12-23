@@ -9,7 +9,7 @@ authors:
     affiliation: "Zensation AI"
 license: Apache-2.0
 version: 0.1.5
-date-released: 2026-12-23
+date-released: 2026-12-24
 repository-code: "https://github.com/zensation-ai/voteworth"
 abstract: >
   Measures how often two voters of an LLM voter or judge panel pick the same answer when both
